@@ -1,47 +1,39 @@
-import os
 from flask import current_app, url_for
 from itsdangerous import (
     BadTimeSignature,
     SignatureExpired,
     URLSafeTimedSerializer,
 )
-from dotenv import load_dotenv
+
+from splent_framework.services.BaseService import BaseService
+from splent_framework.services.service_locator import service_proxy
 
 from splent_io.splent_feature_confirmemail.repositories import ConfirmemailRepository
-from splent_framework.services.BaseService import BaseService
-
-# Load environment variables
-load_dotenv()
 
 
 class ConfirmemailService(BaseService):
     def __init__(self):
         super().__init__(ConfirmemailRepository())
         self.repository = ConfirmemailRepository()
-        self.CONFIRM_EMAIL_SALT = os.getenv("CONFIRM_EMAIL_SALT", "sample_salt")
-        self.CONFIRM_EMAIL_TOKEN_MAX_AGE = os.getenv(
-            "CONFIRM_EMAIL_TOKEN_MAX_AGE", 3600
-        )
 
     def get_serializer(self):
         return URLSafeTimedSerializer(current_app.config["SECRET_KEY"])
 
     def get_token_from_email(self, email):
         s = self.get_serializer()
-        return s.dumps(email, salt=self.CONFIRM_EMAIL_SALT)
+        return s.dumps(email, salt=current_app.config["CONFIRM_EMAIL_SALT"])
 
     def send_confirmation_email(self, user_email):
+        """Mail the confirmation link. Returns whether the mail went out."""
         token = self.get_token_from_email(user_email)
         url = url_for("confirmemail.confirm_user", token=token, _external=True)
-
-        html_body = f"<a href='{url}'>Please confirm your email</a>"
-
-        mail_service = current_app.mail_service
-        mail_service.send_email(
-            "Please confirm your email",
-            recipients=[user_email],
-            body="Please confirm your email by clicking the link below.",
-            html_body=html_body,
+        body = (
+            "Please confirm your email address by opening this link:\n\n"
+            f"{url}\n\n"
+            "If you did not create an account, ignore this message."
+        )
+        return service_proxy("MailService").send(
+            user_email, "Please confirm your email", body
         )
 
     def confirm_user_with_token(self, token):
@@ -49,8 +41,8 @@ class ConfirmemailService(BaseService):
         try:
             email = s.loads(
                 token,
-                salt=self.CONFIRM_EMAIL_SALT,
-                max_age=self.CONFIRM_EMAIL_TOKEN_MAX_AGE,
+                salt=current_app.config["CONFIRM_EMAIL_SALT"],
+                max_age=current_app.config["CONFIRM_EMAIL_TOKEN_MAX_AGE"],
             )
         except SignatureExpired:
             raise Exception("The confirmation link has expired.")
@@ -60,7 +52,14 @@ class ConfirmemailService(BaseService):
         # Import AuthenticationService inside the method to avoid circular imports
         from splent_io.splent_feature_auth.services import AuthenticationService
 
-        user = AuthenticationService().get_by_email(email, active=False)
-        user.active = True
-        self.repository.session.commit()
+        auth = AuthenticationService()
+        user = auth.get_by_email(email, active=False) or auth.get_by_email(
+            email, active=True
+        )
+        if user is None:
+            raise Exception("The confirmation link is not valid.")
+        # Opening the link twice is not an error: the account stays active.
+        if not user.active:
+            user.active = True
+            self.repository.session.commit()
         return user

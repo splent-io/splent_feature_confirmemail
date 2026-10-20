@@ -20,7 +20,8 @@ def confirm_user(token):
         user = confirmemail_service.confirm_user_with_token(token)
     except Exception as exc:
         flash(exc.args[0], "danger")
-        return redirect(url_for("auth.show_signup_form"))
+        # auth is the one page every product with this feature has.
+        return redirect(url_for("auth.login"))
 
-    login_user(user, remember=True)
+    login_user(user)
     return redirect(url_for("public.index"))

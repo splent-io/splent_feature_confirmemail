@@ -38,7 +38,7 @@ translations = []
 docker     = []
 
 [tool.splent.contract.requires]
-features = ["auth"]
+features = ["auth", "mail"]
 env_vars = ["CONFIRM_EMAIL_SALT", "CONFIRM_EMAIL_TOKEN_MAX_AGE"]
 signals  = []
 
