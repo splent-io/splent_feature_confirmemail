@@ -1,0 +1,161 @@
+# Translations template for PROJECT.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the PROJECT project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PROJECT VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-10-23 20:40+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+#: src/splent_io/splent_feature_confirmemail/routes.py:22
+msgid ""
+"If that address has an account waiting for its confirmation, a new link is "
+"on its way."
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/routes.py:25
+msgid "Your address is confirmed. You can log in now."
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/routes.py:27
+msgid ""
+"Your account now uses its new address. Every session that was open was "
+"closed, so log in again with it."
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/routes.py:96
+#: src/splent_io/splent_feature_confirmemail/templates/confirmemail/resend.html:3
+#: src/splent_io/splent_feature_confirmemail/templates/confirmemail/resend.html:7
+msgid "Confirm your email address"
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/routes.py:97
+msgid "Press the button to confirm that this address is yours."
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/routes.py:98
+msgid "Confirm my address"
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/routes.py:131
+#: src/splent_io/splent_feature_confirmemail/services.py:137
+msgid "Confirm your new email address"
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/routes.py:132
+msgid "Press the button to move your account to this address."
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/routes.py:133
+msgid "Use this address"
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/services.py:86
+#, python-format
+msgid ""
+"Please confirm your email address by opening this link and pressing the "
+"button on the page:\n"
+"\n"
+"%(link)s\n"
+"\n"
+"The link works once, for %(hours)s hours. If you did not create an account, "
+"ignore this message."
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/services.py:93
+msgid "Please confirm your email"
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/services.py:139
+#, python-format
+msgid ""
+"Someone signed in to an account and asked to move it to this address. If it "
+"was you, open this link and press the button on the page to confirm it:\n"
+"\n"
+"%(link)s\n"
+"\n"
+"The link works once, for %(hours)s hours. If it was not you, ignore this "
+"message: nothing changes without it."
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/services.py:152
+msgid "Your account's email address is being changed"
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/services.py:154
+#, python-format
+msgid ""
+"Someone signed in to your account and asked to move it to %(new)s. Nothing "
+"changes until that address confirms it. If it was not you, sign in, change "
+"your password at once and contact the site's team."
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/services.py:175
+msgid "Your account's email address was changed"
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/services.py:177
+#, python-format
+msgid ""
+"Your account now signs in with %(new)s instead of this address, and every "
+"session that was open was closed. If it was not you, contact the site's team"
+" at once."
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/templates/confirmemail/_resend_form.html:6
+msgid "Email"
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/templates/confirmemail/_resend_form.html:9
+msgid "Send me a new link"
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/templates/confirmemail/link_invalid.html:3
+#: src/splent_io/splent_feature_confirmemail/templates/confirmemail/link_invalid.html:7
+msgid "This link no longer works"
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/templates/confirmemail/link_invalid.html:13
+msgid "This link has already been used. Each link works once."
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/templates/confirmemail/link_invalid.html:15
+msgid "This link has expired."
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/templates/confirmemail/link_invalid.html:17
+msgid "This link has expired or has already been used."
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/templates/confirmemail/link_invalid.html:21
+msgid ""
+"To move your account to another address, log in and change it again on your "
+"account page."
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/templates/confirmemail/link_invalid.html:22
+msgid "Log in"
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/templates/confirmemail/link_invalid.html:24
+msgid ""
+"If your address is not confirmed yet, ask for a new link. If it is, just log"
+" in."
+msgstr ""
+
+#: src/splent_io/splent_feature_confirmemail/templates/confirmemail/resend.html:11
+msgid ""
+"Did the confirmation link not arrive, or did it stop working? Ask for a new "
+"one."
+msgstr ""
+

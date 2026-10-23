@@ -1,27 +1,134 @@
-from flask import flash, redirect, render_template, url_for
-from flask_login import login_user
+from flask import abort, flash, redirect, render_template, request, url_for
+from flask_babel import gettext as _
+from flask_login import current_user
+
+from splent_io.splent_feature_auth.tokens import EMAIL_CHANGE, EMAIL_CONFIRM
 from splent_io.splent_feature_confirmemail import confirmemail_bp
+from splent_io.splent_feature_confirmemail.forms import ConfirmForm
+from splent_io.splent_feature_confirmemail.services import VALID, ConfirmemailService
+
+confirmemail_service = ConfirmemailService()
 
 
-@confirmemail_bp.route("/confirmemail", methods=["GET"])
+def N_(message: str) -> str:
+    """Mark a message for the catalog (pybabel reads N_). It is translated
+    where it is shown, so the constant stays the English text."""
+    return message
+
+
+# The same answer whether or not the address has an account waiting, so the
+# page tells nobody which addresses are registered.
+RESENT = N_(
+    "If that address has an account waiting for its confirmation, a new link "
+    "is on its way."
+)
+CONFIRMED = N_("Your address is confirmed. You can log in now.")
+MOVED = N_(
+    "Your account now uses its new address. Every session that was open was "
+    "closed, so log in again with it."
+)
+
+
+def _back() -> str:
+    return url_for("auth.login")
+
+
+def _link_no_longer_works(state: str, change: bool = False):
+    """The page a stale link lands on: why, and how to get a new one. Never
+    a 404 or a 500, for the links mailed before confirmemail used auth's
+    tokens too."""
+    return (
+        render_template("confirmemail/link_invalid.html", state=state, change=change),
+        410,
+    )
+
+
+@confirmemail_bp.after_request
+def _keep_the_link_to_this_page(response):
+    """A page whose address carries a token sends it nowhere else: no
+    Referer to what it loads, and no copy in a cache."""
+    if request.endpoint in (
+        "confirmemail.confirm_user",
+        "confirmemail.confirm_email_change",
+    ):
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@confirmemail_bp.route("/confirmemail", methods=["GET", "POST"])
 def index():
-    return render_template("confirmemail/index.html")
+    """Ask for a new confirmation link."""
+    if request.method == "POST":
+        if not ConfirmForm().validate_on_submit():
+            abort(400)
+        confirmemail_service.resend(request.form.get("email", ""))
+        flash(_(RESENT), "info")
+        return redirect(_back())
+    return render_template("confirmemail/resend.html", form=ConfirmForm())
 
 
-@confirmemail_bp.route("/confirm_user/<token>", methods=["GET"])
+@confirmemail_bp.route("/confirm_user/<token>", methods=["GET", "POST"])
 def confirm_user(token):
-    from splent_io.splent_feature_confirmemail.services import (
-        ConfirmemailService,
-    )  # ⬅️ IMPORT AQUÍ
+    """The link in the confirmation mail.
 
-    confirmemail_service = ConfirmemailService()
+    The GET only shows a button, so a mail scanner that opens every link
+    confirms nothing. The POST spends the link and marks the address
+    confirmed. Nobody is signed in by it, and an account an administrator
+    switched off stays off.
+    """
+    state = confirmemail_service.link_state(token, EMAIL_CONFIRM)
+    if state != VALID:
+        return _link_no_longer_works(state)
+    form = ConfirmForm()
+    if request.method == "POST":
+        if not form.validate_on_submit():
+            abort(400)
+        if confirmemail_service.confirm(token) is None:
+            return _link_no_longer_works(
+                confirmemail_service.link_state(token, EMAIL_CONFIRM)
+            )
+        flash(_(CONFIRMED), "success")
+        return redirect(_back())
+    return render_template(
+        "confirmemail/confirm.html",
+        form=form,
+        heading=_("Confirm your email address"),
+        text=_("Press the button to confirm that this address is yours."),
+        button=_("Confirm my address"),
+    )
 
-    try:
-        user = confirmemail_service.confirm_user_with_token(token)
-    except Exception as exc:
-        flash(exc.args[0], "danger")
-        # auth is the one page every product with this feature has.
-        return redirect(url_for("auth.login"))
 
-    login_user(user)
-    return redirect(url_for("public.index"))
+@confirmemail_bp.route("/confirm_email_change/<token>", methods=["GET", "POST"])
+def confirm_email_change(token):
+    """The link mailed to the new address of an account that asked to move.
+
+    The same page with a button. The POST moves the account to the address
+    the link went to, marks it confirmed, ends every session of the account
+    and tells the address it had.
+    """
+    state = confirmemail_service.link_state(token, EMAIL_CHANGE)
+    if state != VALID:
+        return _link_no_longer_works(state, change=True)
+    form = ConfirmForm()
+    if request.method == "POST":
+        if not form.validate_on_submit():
+            abort(400)
+        if confirmemail_service.confirm_email_change(token) is None:
+            return _link_no_longer_works(
+                confirmemail_service.link_state(token, EMAIL_CHANGE), change=True
+            )
+        flash(_(MOVED), "success")
+        if current_user.is_authenticated:
+            # Its session carried the old version, so it is over too.
+            from splent_io.splent_feature_auth.routes import end_session
+
+            end_session()
+        return redirect(_back())
+    return render_template(
+        "confirmemail/confirm.html",
+        form=form,
+        heading=_("Confirm your new email address"),
+        text=_("Press the button to move your account to this address."),
+        button=_("Use this address"),
+    )

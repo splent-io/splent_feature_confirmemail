@@ -1,0 +1,10 @@
+{# Ask for a new confirmation link. The answer is the same whether or not
+   the address has an account waiting for one. #}
+<form method="post" action="{{ url_for('confirmemail.index') }}">
+    {% if csrf_token is defined %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endif %}
+    <div class="mb-3">
+        <label class="form-label" for="email">{{ _('Email') }}</label>
+        <input type="email" class="form-control" id="email" name="email" autocomplete="email" required>
+    </div>
+    <button type="submit" class="btn btn-primary">{{ _('Send me a new link') }}</button>
+</form>

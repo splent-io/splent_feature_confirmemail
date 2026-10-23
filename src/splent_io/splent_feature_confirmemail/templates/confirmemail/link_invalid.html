@@ -1,0 +1,30 @@
+{% extends shell('login') %}
+
+{% block title %}{{ _('This link no longer works') }}{% endblock %}
+
+{% block content %}
+
+<h1 class="h2 mb-3">{{ _('This link no longer works') }}</h1>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="alert alert-warning" role="alert" data-link-state="{{ state }}">
+            {% if state == 'used' %}
+                {{ _('This link has already been used. Each link works once.') }}
+            {% elif state == 'expired' %}
+                {{ _('This link has expired.') }}
+            {% else %}
+                {{ _('This link has expired or has already been used.') }}
+            {% endif %}
+        </div>
+        {% if change %}
+            <p>{{ _('To move your account to another address, log in and change it again on your account page.') }}</p>
+            <a class="btn btn-primary" href="{{ url_for('auth.login') }}">{{ _('Log in') }}</a>
+        {% else %}
+            <p>{{ _('If your address is not confirmed yet, ask for a new link. If it is, just log in.') }}</p>
+            {% include "confirmemail/_resend_form.html" %}
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

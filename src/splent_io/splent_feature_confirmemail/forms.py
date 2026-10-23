@@ -1,6 +1,5 @@
 from flask_wtf import FlaskForm
-from wtforms import SubmitField
 
 
-class ConfirmemailForm(FlaskForm):
-    submit = SubmitField("Save confirmemail")
+class ConfirmForm(FlaskForm):
+    """Nothing but the CSRF token, for a button that changes something."""

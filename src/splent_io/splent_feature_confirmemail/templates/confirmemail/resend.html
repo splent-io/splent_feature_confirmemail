@@ -1,0 +1,16 @@
+{% extends shell('login') %}
+
+{% block title %}{{ _('Confirm your email address') }}{% endblock %}
+
+{% block content %}
+
+<h1 class="h2 mb-3">{{ _('Confirm your email address') }}</h1>
+
+<div class="row">
+    <div class="col-md-6">
+        <p>{{ _('Did the confirmation link not arrive, or did it stop working? Ask for a new one.') }}</p>
+        {% include "confirmemail/_resend_form.html" %}
+    </div>
+</div>
+
+{% endblock %}

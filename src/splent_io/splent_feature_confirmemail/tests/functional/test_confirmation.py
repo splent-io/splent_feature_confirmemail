@@ -1,18 +1,31 @@
-"""The confirmation link reaches the person and opens the account.
+"""The confirmation link proves the address, once, by a button, and opens
+nothing else.
 
 confirmemail called a mail API that mail no longer offers and swallowed the
-error, so no link was ever sent and every local account stayed inactive.
-Opening a link twice crashed, and a bad link sent the person to a page that
-does not exist.
+error, so no link was ever sent. Then the link was an address signed with a
+fixed salt: opening it (a mail scanner does) confirmed the account and
+signed whoever opened it in, it worked again and again until it expired,
+it reopened an account an administrator had switched off, and a bad link
+answered 500.
+
+The link now carries one of auth's one-time tokens. The GET is a page with
+a button; the POST spends the token, marks the address confirmed and ends
+the account's sessions, signs nobody in and switches nothing on. A link
+that no longer works lands on a page that offers a new one.
 """
+
+import re
+from datetime import timedelta
 
 import pytest
 
 from splent_framework.db import db
-from splent_io.splent_feature_auth.models import User
-from splent_io.splent_feature_auth.repositories import UserRepository
-from splent_io.splent_feature_auth.services import user_registered
-from splent_io.splent_feature_confirmemail.services import ConfirmemailService
+from splent_io.splent_feature_auth.models import AuthToken, User, utcnow
+from splent_io.splent_feature_auth.services import AuthenticationService
+from splent_io.splent_feature_auth.signals import user_registered
+from splent_io.splent_feature_auth.tokens import EMAIL_CONFIRM, OneTimeTokenService
+
+PASSWORD = "analytical"
 
 
 class _Mail:
@@ -29,63 +42,227 @@ class _Mail:
 def mail(test_client, monkeypatch):
     _Mail.sent = []
     monkeypatch.setitem(test_client.application.splent_services, "MailService", _Mail)
+    # A product with confirmemail keeps unverified accounts out.
+    monkeypatch.setitem(
+        test_client.application.config, "AUTH_REQUIRE_VERIFIED_EMAIL", None
+    )
     return _Mail.sent
 
 
-def _account(test_client, email, active):
-    with test_client.application.app_context():
-        user = UserRepository().create(
-            email=email, password="analytical", active=active
+def _signed_up(test_client, email):
+    """An account opened by a sign-up, and the link it was mailed."""
+    with test_client.application.test_request_context():
+        user = AuthenticationService().create_user(
+            email=email, password=PASSWORD, role="user"
         )
         return user.id
 
 
-def _token(test_client, email):
-    with test_client.application.test_request_context():
-        return ConfirmemailService().get_token_from_email(email)
+def _link(mail, to):
+    [body] = [b for t, _s, b in mail if t == to]
+    return re.search(r"(/confirm_user/\S+)", body).group(1)
 
 
-def _is_active(test_client, user_id):
+def _account(test_client, user_id):
     with test_client.application.app_context():
-        return db.session.get(User, user_id).active
+        return db.session.get(User, user_id)
 
 
-def test_registering_mails_the_link(test_client, mail):
-    with test_client.application.test_request_context():
-        user = UserRepository().create(
-            email="ada@example.com", password="analytical", active=False
-        )
-        user_registered.send(test_client.application, user=user)
+def _signed_in(test_client):
+    with test_client.session_transaction() as sess:
+        return bool(sess.get("_user_id"))
 
-    [(to, subject, body)] = mail
+
+def test_signing_up_mails_the_link(test_client, mail):
+    _signed_up(test_client, "ada@example.com")
+
+    [(to, _subject, body)] = mail
     assert to == "ada@example.com"
     assert "/confirm_user/" in body
 
 
-def test_the_link_opens_the_account(test_client, mail):
-    user_id = _account(test_client, "grace@example.com", active=False)
+def test_an_address_a_provider_vouched_for_gets_no_link(test_client, mail):
+    with test_client.application.test_request_context():
+        user = AuthenticationService().create_user(
+            email="grace@example.com", password=PASSWORD, email_verified=True
+        )
+        user_registered.send(test_client.application, user=user, email_verified=True)
 
-    response = test_client.get(
-        f"/confirm_user/{_token(test_client, 'grace@example.com')}"
-    )
-
-    assert response.status_code == 302
-    assert _is_active(test_client, user_id) is True
-
-
-def test_opening_the_link_twice_is_not_an_error(test_client, mail):
-    _account(test_client, "linus@example.com", active=False)
-    link = f"/confirm_user/{_token(test_client, 'linus@example.com')}"
-
-    test_client.get(link)
-    test_client.get("/logout")
-    response = test_client.get(link)
-
-    assert response.status_code == 302
+    assert mail == []
 
 
-def test_a_bad_link_goes_to_the_login_page(test_client, mail):
-    response = test_client.get("/confirm_user/not-a-token")
+def test_opening_the_link_confirms_nothing(test_client, mail):
+    user_id = _signed_up(test_client, "ada@example.com")
+
+    page = test_client.get(_link(mail, "ada@example.com"))
+
+    assert page.status_code == 200
+    assert b'method="post"' in page.data
+    assert _account(test_client, user_id).email_verified_at is None
+
+
+def test_the_button_confirms_and_signs_nobody_in(test_client, mail):
+    user_id = _signed_up(test_client, "ada@example.com")
+    before = _account(test_client, user_id).session_version
+
+    response = test_client.post(_link(mail, "ada@example.com"))
 
     assert response.status_code == 302
     assert response.headers["Location"].endswith("/login")
+    account = _account(test_client, user_id)
+    assert account.email_verified_at is not None
+    assert account.active is True
+    assert account.session_version == before + 1
+    assert not _signed_in(test_client)
+
+
+def test_the_link_works_once(test_client, mail):
+    _signed_up(test_client, "ada@example.com")
+    link = _link(mail, "ada@example.com")
+    test_client.post(link)
+
+    again = test_client.post(link)
+    page = test_client.get(link)
+
+    assert again.status_code == page.status_code == 410
+    assert b'data-link-state="used"' in page.data
+    assert b'action="/confirmemail"' in page.data
+
+
+def test_a_switched_off_account_stays_off(test_client, mail):
+    user_id = _signed_up(test_client, "ada@example.com")
+    with test_client.application.app_context():
+        db.session.get(User, user_id).disable()
+        db.session.commit()
+
+    test_client.post(_link(mail, "ada@example.com"))
+
+    account = _account(test_client, user_id)
+    assert account.disabled_at is not None
+    assert account.active is False
+
+
+@pytest.mark.parametrize("token", ["not-a-token", "a" * 300, "x.y.z"])
+def test_a_bad_link_lands_on_a_page_never_an_error(test_client, mail, token):
+    for response in (
+        test_client.get(f"/confirm_user/{token}"),
+        test_client.post(f"/confirm_user/{token}"),
+    ):
+        assert response.status_code == 410
+        assert b'action="/confirmemail"' in response.data
+
+
+def test_a_link_of_the_old_kind_lands_on_the_same_page(test_client, mail):
+    """Mailed before confirmemail used auth's tokens: a signed address."""
+    from itsdangerous import URLSafeTimedSerializer
+
+    _signed_up(test_client, "ada@example.com")
+    old = URLSafeTimedSerializer(test_client.application.config["SECRET_KEY"]).dumps(
+        "ada@example.com", salt="sample_salt"
+    )
+
+    assert test_client.get(f"/confirm_user/{old}").status_code == 410
+
+
+def test_an_expired_link_says_so(test_client, mail):
+    _signed_up(test_client, "ada@example.com")
+    with test_client.application.app_context():
+        db.session.query(AuthToken).update(
+            {"expires_at": utcnow() - timedelta(seconds=1)}
+        )
+        db.session.commit()
+
+    page = test_client.get(_link(mail, "ada@example.com"))
+
+    assert page.status_code == 410
+    assert b'data-link-state="expired"' in page.data
+
+
+def test_the_page_with_the_token_sends_it_nowhere(test_client, mail):
+    _signed_up(test_client, "ada@example.com")
+
+    page = test_client.get(_link(mail, "ada@example.com"))
+
+    assert page.headers["Referrer-Policy"] == "no-referrer"
+    assert "no-store" in page.headers["Cache-Control"]
+
+
+# ── A new link ───────────────────────────────────────────────────────────────
+
+
+def test_a_new_link_is_mailed_on_request_and_the_answer_says_nothing(test_client, mail):
+    _signed_up(test_client, "ada@example.com")
+    with test_client.application.app_context():
+        db.session.query(AuthToken).update(
+            {"created_at": utcnow() - timedelta(hours=1)}
+        )
+        db.session.commit()
+    mail.clear()
+
+    waiting = test_client.post("/confirmemail", data={"email": "ADA@example.com"})
+    unknown = test_client.post("/confirmemail", data={"email": "nobody@example.com"})
+
+    assert waiting.status_code == unknown.status_code == 302
+    assert [to for to, _s, _b in mail] == ["ada@example.com"]
+
+
+def test_asking_again_and_again_sends_one_link(test_client, mail):
+    _signed_up(test_client, "ada@example.com")
+    mail.clear()
+
+    for _ in range(3):
+        test_client.post("/confirmemail", data={"email": "ada@example.com"})
+
+    # The sign-up's link went a moment ago.
+    assert mail == []
+
+
+def test_a_confirmed_account_gets_no_new_link(test_client, mail):
+    _signed_up(test_client, "ada@example.com")
+    test_client.post(_link(mail, "ada@example.com"))
+    with test_client.application.app_context():
+        db.session.query(AuthToken).update(
+            {"created_at": utcnow() - timedelta(hours=1)}
+        )
+        db.session.commit()
+    mail.clear()
+
+    test_client.post("/confirmemail", data={"email": "ada@example.com"})
+
+    assert mail == []
+
+
+def test_the_right_password_on_a_waiting_account_mails_a_new_link(test_client, mail):
+    _signed_up(test_client, "ada@example.com")
+    with test_client.application.app_context():
+        db.session.query(AuthToken).update(
+            {"created_at": utcnow() - timedelta(hours=1)}
+        )
+        db.session.commit()
+    mail.clear()
+
+    wrong = test_client.post(
+        "/login", data={"email": "ada@example.com", "password": "nope"}
+    )
+    assert mail == []
+    right = test_client.post(
+        "/login", data={"email": "ada@example.com", "password": PASSWORD}
+    )
+
+    assert b'data-reason="inactive"' in right.data
+    assert b'data-reason="credentials"' in wrong.data
+    assert [to for to, _s, _b in mail] == ["ada@example.com"]
+    assert not _signed_in(test_client)
+
+
+def test_the_new_link_works_and_the_old_one_dies_with_it(test_client, mail):
+    _signed_up(test_client, "ada@example.com")
+    first = _link(mail, "ada@example.com")
+    with test_client.application.test_request_context():
+        user = AuthenticationService().find_by_email("ada@example.com")
+        second = OneTimeTokenService().issue(
+            user, EMAIL_CONFIRM, 3600, target=user.email
+        )
+
+    assert test_client.post(f"/confirm_user/{second}").status_code == 302
+    assert test_client.get(first).status_code == 410
