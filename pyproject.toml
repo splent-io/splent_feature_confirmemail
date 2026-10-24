@@ -64,3 +64,14 @@ CONFIRM_EMAIL_TOKEN_MAX_AGE = 86400
 # often a new one is asked for (the resend page, a login with the right
 # password on an account waiting for its link).
 CONFIRM_EMAIL_RESEND_SECONDS = 300
+
+# ── Parameters ────────────────────────────────────────────────────────────
+# The type and limits of each key above, which product:validate checks a
+# product's value against and the framework (1.22.0 and later) resolves at
+# boot: default < product < environment, a value that is not a positive
+# whole number stopping the start instead of falling back to the default.
+# An older framework ignores it. derivation: the product decides it, and an
+# environment that changes it is drift.
+[tool.splent.config_schema]
+CONFIRM_EMAIL_TOKEN_MAX_AGE = { type = "int", min = 1, bind = "derivation", help = "Seconds a confirmation link, or an address change link, works." }
+CONFIRM_EMAIL_RESEND_SECONDS = { type = "int", min = 1, bind = "derivation", help = "Seconds between two confirmation links sent to the same account." }

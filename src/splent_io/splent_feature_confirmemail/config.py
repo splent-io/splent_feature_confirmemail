@@ -2,6 +2,12 @@
 confirmemail feature configuration.
 
 Injects environment variables into Flask app.config.
+
+[tool.splent.config_schema] in pyproject.toml declares each one's type and
+range. A framework that reads it (1.22.0 and later) resolves them itself
+right after inject_config, so a value that is not a positive whole number
+stops the start there instead of keeping the default below. An older one
+leaves them to this module.
 """
 
 import os
