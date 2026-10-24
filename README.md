@@ -5,7 +5,7 @@ The `confirmemail` feature of a [SPLENT](https://splent.io) product line.
 It proves that an address belongs to its account. With it installed, an
 account opened by a sign-up waits until its owner follows the link mailed to
 the address (auth's `AUTH_REQUIRE_VERIFIED_EMAIL`, empty by default, reads
-its presence). It needs `auth` 1.22 or later, which owns the account and the
+its presence). It needs `auth` 1.23 or later, which owns the account and the
 one-time tokens the links are made of, and `mail`, which sends them.
 
 ## The link
@@ -26,7 +26,8 @@ one-time tokens the links are made of, and `mail`, which sends them.
 | A link used, expired, of the old signed kind, or not a link at all | `410`, a page that says which and asks for a new link |
 | The same link pressed twice at once | One confirms, the other gets the `410` page |
 
-The token pages send no Referer and are not cached.
+The token pages send no Referer, are not cached and run no script of
+another site (auth's `keep_token_private`).
 
 ## A new link
 
@@ -35,6 +36,16 @@ an account waiting for one. The answer is the same either way. Logging in
 with the right password on an account that waits also mails a new link. An
 account gets one link per `CONFIRM_EMAIL_RESEND_SECONDS` (five minutes)
 however often it is asked for, and following any link spends the others.
+
+## Accounts carried over from an older site
+
+An account auth knows was carried over from a site that never confirmed
+addresses (`legacy_v2`, `User.is_legacy_unconfirmed`) signs in unconfirmed.
+auth asks for its link at its first sign-in, through `send_confirmation`,
+and again from its `/account/confirm-email` page when the person asks. Its
+mail says it comes from the previous version of the site and what waits for
+the confirmation, instead of the sign-up's wording. The button confirms it
+as any other.
 
 ## A new address
 

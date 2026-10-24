@@ -185,6 +185,8 @@ def test_the_page_with_the_token_sends_it_nowhere(test_client, mail):
 
     assert page.headers["Referrer-Policy"] == "no-referrer"
     assert "no-store" in page.headers["Cache-Control"]
+    # No script of another site runs where the token is.
+    assert "script-src 'self'" in page.headers.getlist("Content-Security-Policy")[-1]
 
 
 # ── A new link ───────────────────────────────────────────────────────────────
@@ -266,3 +268,60 @@ def test_the_new_link_works_and_the_old_one_dies_with_it(test_client, mail):
 
     assert test_client.post(f"/confirm_user/{second}").status_code == 302
     assert test_client.get(first).status_code == 410
+
+
+# ── An account carried over from an older site ───────────────────────────────
+#
+# It signs in with its address unconfirmed (auth's legacy_v2), and auth asks
+# this feature for the link at its first sign-in. The mail says why it is
+# asked, since the person did not just sign up.
+
+
+def _carried_over(test_client, email):
+    with test_client.application.app_context():
+        user = User(
+            email=email,
+            password=PASSWORD,
+            account_origin="legacy_v2",
+            email_verified_at=None,
+        )
+        db.session.add(user)
+        db.session.commit()
+        return user.id
+
+
+def test_a_carried_over_account_is_mailed_why_at_its_first_sign_in(test_client, mail):
+    _carried_over(test_client, "old@example.com")
+
+    response = test_client.post(
+        "/login", data={"email": "old@example.com", "password": PASSWORD}
+    )
+
+    assert response.status_code == 302
+    assert _signed_in(test_client)
+    [(to, _subject, body)] = mail
+    assert to == "old@example.com"
+    assert "previous version of this site" in body
+    assert "/confirm_user/" in body
+
+
+def test_the_button_confirms_a_carried_over_account(test_client, mail):
+    user_id = _carried_over(test_client, "old@example.com")
+    test_client.post("/login", data={"email": "old@example.com", "password": PASSWORD})
+
+    response = test_client.post(_link(mail, "old@example.com"))
+
+    assert response.status_code == 302
+    account = _account(test_client, user_id)
+    assert account.email_verified_via == "confirmemail"
+    assert account.may_act_sensitively() is True
+    # Whoever was signed in had not proved the address: every session ends.
+    assert test_client.get("/account").status_code == 302
+
+
+def test_an_account_opened_here_keeps_the_sign_up_wording(test_client, mail):
+    _signed_up(test_client, "ada@example.com")
+
+    [(_to, _subject, body)] = mail
+    assert "previous version" not in body
+    assert "If you did not create an account" in body

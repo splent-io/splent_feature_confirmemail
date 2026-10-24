@@ -2,7 +2,11 @@ from flask import abort, flash, redirect, render_template, request, url_for
 from flask_babel import gettext as _
 from flask_login import current_user
 
-from splent_io.splent_feature_auth.tokens import EMAIL_CHANGE, EMAIL_CONFIRM
+from splent_io.splent_feature_auth.tokens import (
+    EMAIL_CHANGE,
+    EMAIL_CONFIRM,
+    keep_token_private,
+)
 from splent_io.splent_feature_confirmemail import confirmemail_bp
 from splent_io.splent_feature_confirmemail.forms import ConfirmForm
 from splent_io.splent_feature_confirmemail.services import VALID, ConfirmemailService
@@ -46,13 +50,13 @@ def _link_no_longer_works(state: str, change: bool = False):
 @confirmemail_bp.after_request
 def _keep_the_link_to_this_page(response):
     """A page whose address carries a token sends it nowhere else: no
-    Referer to what it loads, and no copy in a cache."""
+    Referer to what it loads, no copy in a cache, and no script of another
+    site to read it (auth's keep_token_private)."""
     if request.endpoint in (
         "confirmemail.confirm_user",
         "confirmemail.confirm_email_change",
     ):
-        response.headers["Referrer-Policy"] = "no-referrer"
-        response.headers["Cache-Control"] = "no-store"
+        keep_token_private(response)
     return response
 
 

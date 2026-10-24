@@ -74,6 +74,12 @@ class ConfirmemailService(BaseService):
         either when the account was sent one less than
         CONFIRM_EMAIL_RESEND_SECONDS ago, so asking again and again sends
         one mail.
+
+        An account carried over from an older site (auth's
+        User.is_legacy_unconfirmed) did not just sign up, so its mail says
+        why it is asked: auth mails it at its first sign-in here, and the
+        page that holds back what needs a confirmed address mails it again
+        on request.
         """
         if user is None or not user.email or user.is_email_verified or user.is_disabled:
             return False
@@ -82,14 +88,29 @@ class ConfirmemailService(BaseService):
             return False
         token = tokens.issue(user, EMAIL_CONFIRM, self.max_age(), target=user.email)
         url = url_for("confirmemail.confirm_user", token=token, _external=True)
-        body = _(
-            "Please confirm your email address by opening this link and "
-            "pressing the button on the page:\n\n%(link)s\n\n"
-            "The link works once, for %(hours)s hours. If you did not create "
-            "an account, ignore this message.",
-            link=url,
-            hours=self._hours(),
-        )
+        if getattr(user, "is_legacy_unconfirmed", False):
+            body = _(
+                "Your account came with you from the previous version of this "
+                "site, which never confirmed email addresses. Please confirm "
+                "that this address is yours by opening this link and pressing "
+                "the button on the page:\n\n%(link)s\n\n"
+                "The link works once, for %(hours)s hours. Until you follow "
+                "it, you can sign in and use the site, but changing your "
+                "address, connecting other accounts, creating tokens that can "
+                "write and publishing wait. If you never had an account here, "
+                "ignore this message.",
+                link=url,
+                hours=self._hours(),
+            )
+        else:
+            body = _(
+                "Please confirm your email address by opening this link and "
+                "pressing the button on the page:\n\n%(link)s\n\n"
+                "The link works once, for %(hours)s hours. If you did not "
+                "create an account, ignore this message.",
+                link=url,
+                hours=self._hours(),
+            )
         return self._mail(user.email, _("Please confirm your email"), body)
 
     def send_confirmation_email(self, user_email) -> bool:

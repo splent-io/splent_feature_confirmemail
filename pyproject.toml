@@ -29,7 +29,7 @@ exclude = ["*.tests", "*.tests.*"]
 # and provides.routes_manual (routes built from configuration at
 # registration time, which have no literal path to find in source).
 [tool.splent.contract]
-description = "Proves an address belongs to its account: a one-time link opening a page with a button that confirms it, never signing in or switching an account on, a page that mails a new link, and the link that moves an account to a new address"
+description = "Proves an address belongs to its account: a one-time link opening a page with a button that confirms it, never signing in or switching an account on, a page that mails a new link, the link that moves an account to a new address, and the link an account carried over from an older site is mailed at its first sign-in"
 archetype = "full"
 
 [tool.splent.contract.provides]
@@ -44,7 +44,7 @@ translations = ["es"]
 docker     = []
 
 [tool.splent.contract.requires]
-features = ["auth>=1.22.0", "mail"]
+features = ["auth>=1.23.0", "mail"]
 env_vars = ["CONFIRM_EMAIL_RESEND_SECONDS", "CONFIRM_EMAIL_TOKEN_MAX_AGE"]
 signals  = []
 
