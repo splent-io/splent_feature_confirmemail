@@ -119,3 +119,65 @@ def test_a_bad_link_is_a_page_not_an_error(test_client, test_app, mail):
     client = test_app.test_client()
     assert client.get("/confirm_email_change/nope").status_code == 410
     assert client.post("/confirm_email_change/nope").status_code == 410
+
+
+# ── What the page says when the change cannot be made (ID-15) ────────────────
+
+
+def _another_account_takes(test_app, address):
+    with test_app.app_context():
+        db.session.add(User(email=address, password=PASSWORD))
+        db.session.commit()
+
+
+def test_an_address_another_account_took_meanwhile_is_said(browser, test_app, mail):
+    _ask(browser)
+    link = _link(mail)
+    _another_account_takes(test_app, NEW)
+
+    response = test_app.test_client().post(link)
+
+    assert response.status_code == 410
+    assert b'data-link-state="taken"' in response.data
+    with test_app.app_context():
+        ada = db.session.query(User).filter_by(email=EMAIL).one()
+        assert (ada.email, ada.pending_email) == (EMAIL, None)
+
+
+def test_the_link_says_so_when_opened_again_too(browser, test_app, mail):
+    _ask(browser)
+    link = _link(mail)
+    _another_account_takes(test_app, NEW)
+    test_app.test_client().post(link)
+
+    page = test_app.test_client().get(link)
+
+    assert b'data-link-state="taken"' in page.data
+
+
+def test_a_change_the_database_refuses_asks_to_try_again(
+    browser, test_app, mail, monkeypatch
+):
+    from sqlalchemy.exc import OperationalError
+
+    from splent_io.splent_feature_auth.services import AuthenticationService
+
+    _ask(browser)
+    link = _link(mail)
+
+    def refuse(self, token):
+        raise OperationalError("UPDATE user", {}, Exception("server has gone away"))
+
+    monkeypatch.setattr(
+        AuthenticationService, "confirm_email_change_with_token", refuse
+    )
+    reader = test_app.test_client()
+    with reader.session_transaction() as session:
+        session["locale"] = "en"
+
+    response = reader.post(link)
+
+    assert response.status_code == 503
+    assert b"could not be confirmed right now" in response.data
+    assert b"gone away" not in response.data
+    assert _account(test_app).pending_email == NEW

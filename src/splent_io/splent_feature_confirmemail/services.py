@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from flask import current_app, url_for
 from flask_babel import gettext as _
+from sqlalchemy.exc import SQLAlchemyError
 
 from splent_framework.services.BaseService import BaseService
 from splent_framework.services.service_locator import get_all_services, service_proxy
@@ -16,9 +17,12 @@ from splent_io.splent_feature_confirmemail.config import (
     DEFAULT_RESEND_SECONDS,
     DEFAULT_TOKEN_MAX_AGE,
 )
+from splent_io.splent_feature_confirmemail.errors import ConfirmationNotSaved
 
 #: What a link can be when it is opened.
 VALID, USED, EXPIRED, UNKNOWN = "valid", "used", "expired", "unknown"
+#: An address change link whose address another account took meanwhile.
+TAKEN = "taken"
 
 # Through the locator, so a feature that refines AuthenticationService is
 # the one that changes the account.
@@ -134,8 +138,13 @@ class ConfirmemailService(BaseService):
 
     def confirm(self, token: str):
         """Confirm the address the link went to. The account, or None when
-        the link cannot be used any more."""
-        return authentication_service.confirm_email_with_token(token)
+        the link cannot be used any more. ConfirmationNotSaved when the
+        database refused it: the link is still good."""
+        try:
+            return authentication_service.confirm_email_with_token(token)
+        except SQLAlchemyError as exc:
+            current_app.logger.exception("confirmemail: could not save a confirmation")
+            raise ConfirmationNotSaved() from exc
 
     # ── Moving an account to another address ──────────────────────────────
 
@@ -187,7 +196,13 @@ class ConfirmemailService(BaseService):
         address it had. The account, or None when the link cannot be used
         any more (followed, expired, replaced by a newer change, or the
         address was taken meanwhile)."""
-        result = authentication_service.confirm_email_change_with_token(token)
+        try:
+            result = authentication_service.confirm_email_change_with_token(token)
+        except SQLAlchemyError as exc:
+            current_app.logger.exception(
+                "confirmemail: could not save an address change"
+            )
+            raise ConfirmationNotSaved() from exc
         if result is None:
             return None
         user, old = result
@@ -216,6 +231,17 @@ class ConfirmemailService(BaseService):
         if stored.is_expired():
             return EXPIRED
         return VALID
+
+    @staticmethod
+    def address_taken(token: str) -> bool:
+        """Whether the address an address change link went to belongs to
+        another account now: the change was dropped, and the account kept
+        the address it had (auth's confirm_email_change_with_token)."""
+        stored = OneTimeTokenService().lookup(token, EMAIL_CHANGE)
+        if stored is None or not stored.target:
+            return False
+        owner = authentication_service.find_by_email(stored.target)
+        return owner is not None and owner.id != stored.user_id
 
     # ── Mail ──────────────────────────────────────────────────────────────
 

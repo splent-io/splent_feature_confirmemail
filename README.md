@@ -25,6 +25,8 @@ one-time tokens the links are made of, and `mail`, which sends them.
 |---|---|
 | A link used, expired, of the old signed kind, or not a link at all | `410`, a page that says which and asks for a new link |
 | The same link pressed twice at once | One confirms, the other gets the `410` page |
+| An address change whose address another account took meanwhile | `410`, a page that says the account kept its address |
+| The database refuses the confirmation | `503`, the page again saying the link still works (`errors.ConfirmationNotSaved`); the driver's message goes to the log |
 
 The token pages send no Referer, are not cached and run no script of
 another site (auth's `keep_token_private`).

@@ -325,3 +325,28 @@ def test_an_account_opened_here_keeps_the_sign_up_wording(test_client, mail):
     [(_to, _subject, body)] = mail
     assert "previous version" not in body
     assert "If you did not create an account" in body
+
+
+def test_a_confirmation_the_database_refuses_asks_to_try_again(
+    test_client, mail, monkeypatch
+):
+    """The driver's message goes to the log; the reader is told the link
+    still works (ID-15)."""
+    from sqlalchemy.exc import OperationalError
+
+    user_id = _signed_up(test_client, "ada@example.com")
+    link = _link(mail, "ada@example.com")
+
+    def refuse(self, token):
+        raise OperationalError("UPDATE user", {}, Exception("server has gone away"))
+
+    monkeypatch.setattr(AuthenticationService, "confirm_email_with_token", refuse)
+    with test_client.session_transaction() as session:
+        session["locale"] = "en"
+
+    response = test_client.post(link)
+
+    assert response.status_code == 503
+    assert b"could not be confirmed right now" in response.data
+    assert b"gone away" not in response.data
+    assert _account(test_client, user_id).email_verified_at is None

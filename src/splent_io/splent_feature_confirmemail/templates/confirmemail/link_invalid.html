@@ -13,6 +13,8 @@
                 {{ _('This link has already been used. Each link works once.') }}
             {% elif state == 'expired' %}
                 {{ _('This link has expired.') }}
+            {% elif state == 'taken' %}
+                {{ _('The address this link went to belongs to another account now, so your account kept the address it had.') }}
             {% else %}
                 {{ _('This link has expired or has already been used.') }}
             {% endif %}
