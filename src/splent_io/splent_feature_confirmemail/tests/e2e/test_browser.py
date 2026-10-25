@@ -20,7 +20,7 @@ def browser():
     close_driver(driver)
 
 
-def test_confirmemail_index(browser):
+def test_the_page_that_sends_a_new_link_asks_for_the_address(browser):
     host = get_host_for_selenium_testing()
     browser.get(f"{host}/confirmemail")
-    assert browser.page_source is not None
+    assert 'name="email"' in browser.page_source

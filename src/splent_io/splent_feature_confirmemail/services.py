@@ -16,7 +16,6 @@ from splent_io.splent_feature_confirmemail.config import (
     DEFAULT_RESEND_SECONDS,
     DEFAULT_TOKEN_MAX_AGE,
 )
-from splent_io.splent_feature_confirmemail.repositories import ConfirmemailRepository
 
 #: What a link can be when it is opened.
 VALID, USED, EXPIRED, UNKNOWN = "valid", "used", "expired", "unknown"
@@ -43,7 +42,9 @@ class ConfirmemailService(BaseService):
     """
 
     def __init__(self):
-        super().__init__(ConfirmemailRepository())
+        # No repository: the feature keeps no table, and every row it
+        # touches is auth's (the account, its one-time tokens).
+        super().__init__(None)
 
     @staticmethod
     def max_age() -> int:
