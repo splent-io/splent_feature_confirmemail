@@ -1,11 +1,12 @@
 from datetime import timedelta
 
-from flask import current_app, url_for
+from flask import current_app
 from flask_babel import gettext as _
 from sqlalchemy.exc import SQLAlchemyError
 
 from splent_framework.services.BaseService import BaseService
 from splent_framework.services.service_locator import get_all_services, service_proxy
+from splent_framework.urls import external_url_for
 
 from splent_io.splent_feature_auth.models import utcnow
 from splent_io.splent_feature_auth.tokens import (
@@ -92,7 +93,7 @@ class ConfirmemailService(BaseService):
         if wait and self._sent_lately(tokens, user, EMAIL_CONFIRM):
             return False
         token = tokens.issue(user, EMAIL_CONFIRM, self.max_age(), target=user.email)
-        url = url_for("confirmemail.confirm_user", token=token, _external=True)
+        url = external_url_for("confirmemail.confirm_user", token=token)
         if getattr(user, "is_legacy_unconfirmed", False):
             body = _(
                 "Your account came with you from the previous version of this "
@@ -162,7 +163,7 @@ class ConfirmemailService(BaseService):
         token = OneTimeTokenService().issue(
             user, EMAIL_CHANGE, self.max_age(), target=new
         )
-        url = url_for("confirmemail.confirm_email_change", token=token, _external=True)
+        url = external_url_for("confirmemail.confirm_email_change", token=token)
         sent = self._mail(
             new,
             _("Confirm your new email address"),
