@@ -14,10 +14,6 @@ from splent_io.splent_feature_auth.tokens import (
     EMAIL_CONFIRM,
     OneTimeTokenService,
 )
-from splent_io.splent_feature_confirmemail.config import (
-    DEFAULT_RESEND_SECONDS,
-    DEFAULT_TOKEN_MAX_AGE,
-)
 from splent_io.splent_feature_confirmemail.errors import ConfirmationNotSaved
 
 #: What a link can be when it is opened.
@@ -53,17 +49,11 @@ class ConfirmemailService(BaseService):
 
     @staticmethod
     def max_age() -> int:
-        return int(
-            current_app.config.get("CONFIRM_EMAIL_TOKEN_MAX_AGE")
-            or DEFAULT_TOKEN_MAX_AGE
-        )
+        return current_app.config["CONFIRM_EMAIL_TOKEN_MAX_AGE"]
 
     @staticmethod
     def resend_seconds() -> int:
-        return int(
-            current_app.config.get("CONFIRM_EMAIL_RESEND_SECONDS")
-            or DEFAULT_RESEND_SECONDS
-        )
+        return current_app.config["CONFIRM_EMAIL_RESEND_SECONDS"]
 
     @staticmethod
     def _hours() -> int:
