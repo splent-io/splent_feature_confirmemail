@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "splent_feature_confirmemail"
-version = "2.3.0"
+version = "2.4.0"
 requires-python = ">=3.13"
 license = "LGPL-3.0-or-later"
 license-files = ["COPYING", "COPYING.LESSER"]
@@ -23,7 +23,7 @@ exclude = ["*.tests", "*.tests.*"]
 
 [tool.splent.contract]
 description = "Proves an address belongs to its account: a one-time link opening a page with a button that confirms it, never signing in or switching an account on, a page that mails a new link, the link that moves an account to a new address, and the link an account carried over from an older site is mailed at its first sign-in"
-archetype = "light"
+archetype = "full"
 
 [tool.splent.contract.provides]
 routes     = ["/confirm_email_change/<token>", "/confirm_user/<token>", "/confirmemail"]
